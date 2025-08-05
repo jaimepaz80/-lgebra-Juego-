@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Aventura Algebraica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: #0c0c14; /* Un azul oscuro para el tema de álgebra */
+            overflow: hidden;
+        }
+        body {
+            font-family: 'VT323', monospace;
+            color: #e0e0e0;
+        }
+        .nes-btn {
+            font-family: 'Press Start 2P', cursive;
+            position: relative;
+            display: inline-block;
+            padding: 12px 24px;
+            margin: 10px;
+            color: white;
+            background-color: #9256d9; /* Púrpura para el tema de álgebra */
+            border: 2px solid #000;
+            box-shadow: inset -4px -4px 0px 0px #5a2d91;
+            text-align: center;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.1s ease-in-out;
+        }
+        .nes-btn:hover:not(:disabled) {
+            background-color: #8249c3;
+            box-shadow: inset -6px -6px 0px 0px #4a1d7f;
+        }
+        .nes-btn:active:not(:disabled) {
+            box-shadow: inset 4px 4px 0px 0px #4a1d7f;
+        }
+        .nes-container {
+            position: relative;
+            margin: 4px;
+            padding: 2rem;
+            border: 4px solid #fff;
+            background-color: #1f1f3a;
+            box-shadow: 0 8px 0 #000;
+        }
+        .nes-container .title {
+            font-family: 'Press Start 2P', cursive;
+            position: absolute;
+            top: -1.2rem;
+            left: 1rem;
+            padding: 0 1rem;
+            background-color: #1f1f3a;
+            color: #39ff14; /* Verde neón */
+        }
+        .screen {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            padding: 20px;
+            box-sizing: border-box;
+            background: rgba(12, 12, 20, 0.97);
+        }
+        .screen.active {
+            display: flex;
+        }
+        #game-screen-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        #game-canvas {
+            background-color: #000;
+            border: 4px solid #39ff14;
+            width: 100%;
+            height: 80%;
+            max-width: 1200px;
+        }
+        #congrats-screen {
+            background: linear-gradient(45deg, #39ff14, #9256d9, #39ff14, #9256d9);
+            background-size: 400% 400%;
+            animation: gradient 3s ease infinite;
+            color: #fff;
+            text-shadow: 3px 3px 0 #000;
+        }
+        @keyframes gradient {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .scrollable-content {
+            max-height: 60vh;
+            overflow-y: auto;
+            padding: 20px;
+            border: 2px dashed #fff;
+            background: #111122;
+            margin-top: 20px;
+        }
+        .scrollable-content::-webkit-scrollbar { width: 12px; }
+        .scrollable-content::-webkit-scrollbar-track { background: #1f1f3a; border-left: 2px solid #fff; }
+        .scrollable-content::-webkit-scrollbar-thumb { background-color: #39ff14; border: 2px solid #fff; }
+    </style>
+</head>
+<body>
+
+    <!-- Pantallas de la aplicación -->
+    <div id="name-screen" class="screen active">
+        <div class="nes-container with-title text-center">
+            <h1 class="title">Aventura Algebraica</h1>
+            <p class="text-2xl mb-4">¡Saludos, resolutor de enigmas!</p>
+            <p class="mb-6">Inserta tu alias para la historia:</p>
+            <input type="text" id="name-input" class="p-2 border-2 border-black text-black text-center w-full max-w-xs" placeholder="Escribe tu nombre aquí">
+            <button id="start-button" class="nes-btn mt-4">Iniciar Misión</button>
+        </div>
+    </div>
+
+    <div id="chapter-screen" class="screen">
+        <div class="nes-container with-title w-full max-w-4xl">
+            <h2 id="chapter-title" class="title"></h2>
+            <div id="chapter-content" class="scrollable-content">
+                <h3 class="text-2xl text-green-400 mb-4">Teoría</h3>
+                <p id="chapter-theory"></p>
+                <h3 class="text-2xl text-green-400 mt-6 mb-4">Fórmulas y Reglas</h3>
+                <pre id="chapter-formulas" class="bg-black p-4 border border-dashed"></pre>
+            </div>
+            <div class="text-center mt-6">
+                <button id="start-quiz-button" class="nes-btn">Comenzar Prueba</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="quiz-screen" class="screen">
+        <div class="nes-container with-title w-full max-w-4xl">
+            <h2 id="quiz-title" class="title"></h2>
+            <div id="quiz-content" class="scrollable-content"></div>
+            <div class="text-center mt-6">
+                <button id="submit-quiz-button" class="nes-btn">Verificar Respuestas</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div id="game-screen-container">
+            <h2 id="game-title" class="text-3xl font-bold mb-1 text-green-400" style="font-family: 'Press Start 2P', cursive;"></h2>
+            <p id="game-instruction" class="mb-2 text-sm text-center"></p>
+            <div class="flex justify-around w-full max-w-md mb-2 text-xl">
+                <div>TIEMPO: <span id="game-timer">30</span></div>
+                <div>PUNTOS: <span id="game-score">0</span></div>
+            </div>
+            <canvas id="game-canvas"></canvas>
+        </div>
+    </div>
+
+    <div id="congrats-screen" class="screen text-center">
+        <h1 class="text-7xl" style="font-family: 'Press Start 2P', cursive;">¡FELICITACIONES!</h1>
+        <p class="text-4xl mt-4">Tu lógica es impecable. ¡Adelante!</p>
+        <button id="continue-button" class="nes-btn mt-10">Continuar</button>
+    </div>
+    
+    <div id="certificate-screen" class="screen">
+        <div class="nes-container with-title text-center">
+            <h2 class="title">Misión Cumplida</h2>
+            <p class="text-2xl mb-4">Has dominado este sector del conocimiento.</p>
+            <p class="mb-6">Descarga el pergamino de tu victoria.</p>
+            <button id="download-cert-button" class="nes-btn">Descargar Certificado</button>
+            <button id="next-chapter-button" class="nes-btn">Siguiente Misión</button>
+        </div>
+    </div>
+
+    <div id="final-certificate-screen" class="screen">
+        <div class="nes-container with-title text-center">
+            <h2 class="title">¡MAESTRO DEL ÁLGEBRA!</h2>
+            <p class="text-2xl mb-4">¡Has conquistado la Aventura Algebraica!</p>
+            <p class="mb-6">Tu dominio de las variables es total. ¡Descarga tu certificado de Gran Maestro!</p>
+            <button id="download-final-cert-button" class="nes-btn">Descargar Certificado Final</button>
+        </div>
+    </div>
+    
+    <div id="message-modal" class="screen">
+         <div class="nes-container with-title text-center">
+            <p id="message-text" class="text-2xl mb-4"></p>
+            <button id="message-ok-button" class="nes-btn">Entendido</button>
+        </div>
+    </div>
+
+
+<script>
+// =================================================================================
+// MOTOR PRINCIPAL Y ESTADO DEL JUEGO
+// =================================================================================
+const gameState = {
+    userName: '',
+    currentChapter: 0,
+    chapters: []
+};
+
+const { jsPDF } = window.jspdf;
+
+const chaptersData = [
+    // --- CAPÍTULO 1: Variables y Expresiones Algebraicas ---
+    {
+        title: "Capítulo 1: Variables y Expresiones",
+        theory: `
+El álgebra es la rama de las matemáticas que generaliza la aritmética mediante el uso de símbolos, comúnmente letras, para representar números desconocidos o conjuntos de números. Estos símbolos se denominan <strong>variables</strong>. El poder del álgebra radica en su capacidad para describir patrones y relaciones de una manera universal. Una <strong>expresión algebraica</strong> es una combinación de variables, números (llamados <strong>constantes</strong>) y operaciones aritméticas (+, -, ×, ÷, potencias, raíces). Por ejemplo, 5x - 3 es una expresión. No afirma nada, simplemente representa un valor que depende del valor de 'x'.
+<br><br>
+Las expresiones se componen de <strong>términos</strong>, que son las partes separadas por signos de suma o resta. En la expresión 7x² - 4xy + 8, los términos son 7x², -4xy y 8. Cada término que contiene una variable tiene un <strong>coeficiente</strong>, que es el factor numérico. En 7x², el coeficiente es 7. En -4xy, el coeficiente es -4. Un término sin variable, como el 8, es una constante.
+<br><br>
+Uno de los primeros y más importantes procesos en álgebra es la <strong>simplificación de expresiones</strong>. Esto a menudo implica combinar <strong>términos semejantes</strong>. Los términos semejantes son aquellos que tienen exactamente las mismas variables elevadas a los mismos exponentes. Por ejemplo, 3a²b y -5a²b son términos semejantes porque ambos contienen 'a²' y 'b'. Sin embargo, 3a²b y 3ab² no lo son. Para combinar términos semejantes, simplemente sumamos o restamos sus coeficientes y mantenemos la parte variable sin cambios. Por ejemplo: 9x + 2y - 5x + 6y. Combinamos 9x y -5x para obtener (9-5)x = 4x. Combinamos 2y y 6y para obtener (2+6)y = 8y. La expresión simplificada es 4x + 8y.
+<br><br>
+Otro proceso fundamental es <strong>evaluar una expresión</strong>. Esto significa encontrar su valor numérico sustituyendo las variables por valores específicos. Si se nos da la expresión 2a + b² y se nos dice que a=3 y b=4, sustituimos: 2(3) + (4)² = 6 + 16 = 22. La evaluación es crucial para verificar soluciones y aplicar fórmulas en la ciencia y la ingeniería. Dominar la manipulación y evaluación de expresiones es la base sobre la que se construye todo el estudio del álgebra, permitiéndonos pasar de cálculos concretos a la resolución de problemas abstractos y complejos.
+`,
+        formulas: `
+Variable: Un símbolo (ej. x, y, a) que representa un valor.
+Constante: Un número fijo (ej. 5, -10, π).
+Coeficiente: El factor numérico de un término (ej. en 7x, el coeficiente es 7).
+Término: Partes de una expresión separadas por + o -.
+Términos Semejantes: Términos con idénticas partes variables (ej. 4x² y -2x²).
+Combinar Términos Semejantes: a*xⁿ + b*xⁿ = (a+b)xⁿ
+Propiedad Distributiva: a(b + c) = ab + ac
+Evaluar: Sustituir variables por números para encontrar el valor de la expresión.
+`,
+        quiz: [
+            { q: "En 9x³ - 5y + 2, ¿cuál es el coeficiente del término con 'x'?", a: ["9", "3", "-5", "2"], correct: 0 },
+            { q: "Simplifica: 8a + 4b - 3a + b", a: ["5a + 5b", "11a + 5b", "5a + 4b", "12ab"], correct: 0 },
+            { q: "Evalúa 3x - y² si x=4 y y=2.", a: ["8", "10", "14", "4"], correct: 0 }, // 3(4) - 2^2 = 12 - 4 = 8
+            { q: "¿Cuáles son términos semejantes?", a: ["6x, 6y", "3a², 2a³", "-5xy, 2xy", "4, 4a"], correct: 2 },
+            { q: "Un término sin variable se llama:", a: ["Coeficiente", "Variable", "Constante", "Incógnita"], correct: 2 },
+            { q: "Usando la propiedad distributiva, 5(a - 3) es:", a: ["5a - 8", "5a - 3", "5a - 15", "2a"], correct: 2 },
+            { q: "Simplifica: x + x + x + y + y", a: ["x³ + y²", "6xy", "3x + 2y", "x + y"], correct: 2 },
+            { q: "Evalúa 10 - 2(a + b) si a=1 y b=3.", a: ["2", "16", "12", "0"], correct: 0 }, // 10 - 2(4) = 10 - 8 = 2
+            { q: "El número de términos en 4x² - 7y + z - 1 es:", a: ["3", "4", "2", "1"], correct: 1 },
+            { q: "Simplifica: 7p² - p² + 5q", a: ["7p² + 5q", "6p⁴ + 5q", "6p² + 5q", "7p + 5q"], correct: 2 },
+        ],
+        game: {
+            title: "Recolector de Términos",
+            instruction: "Controla al recolector y atrapa los términos semejantes al término objetivo que cae. ¡Evita los incorrectos! Consigue 100 puntos.",
+            type: "collecting",
+        }
+    },
+    // --- CAPÍTULO 2: Ecuaciones Lineales ---
+    {
+        title: "Capítulo 2: Ecuaciones Lineales",
+        theory: `
+Si una expresión algebraica es una 'frase', una <strong>ecuación</strong> es una 'oración' completa. Es una afirmación de que dos expresiones son iguales, conectadas por un signo de igual (=). Por ejemplo, 3x - 5 = 10 es una ecuación. Nuestro objetivo es 'resolver' la ecuación, es decir, encontrar el valor de la variable (la <strong>solución</strong>) que hace que la afirmación sea verdadera. Una <strong>ecuación lineal</strong> (o de primer grado) es aquella en la que la potencia más alta de la variable es 1.
+<br><br>
+El principio fundamental para resolver ecuaciones es la <strong>balanza</strong>. Debemos mantener la ecuación equilibrada en todo momento. Esto significa que cualquier operación que realicemos en un lado del signo igual, debemos realizarla exactamente en el otro lado. Para aislar la variable, utilizamos <strong>operaciones inversas</strong>:
+<br>- La inversa de la suma es la resta.
+<br>- La inversa de la resta es la suma.
+<br>- La inversa de la multiplicación es la división.
+<br>- La inversa de la división es la multiplicación.
+<br><br>
+El proceso para resolver una ecuación como <strong>4x + 7 = 31</strong> es sistemático. Primero, eliminamos la constante del lado de la variable. Como el 7 está sumando, restamos 7 de ambos lados: 4x + 7 - 7 = 31 - 7, lo que simplifica a 4x = 24. Ahora, la variable 'x' está multiplicada por 4. Para deshacer esto, aplicamos la operación inversa: división. Dividimos ambos lados por 4: 4x / 4 = 24 / 4, lo que nos da la solución x = 6. Es una buena práctica <strong>verificar la solución</strong> sustituyéndola en la ecuación original: 4(6) + 7 = 24 + 7 = 31. La igualdad se cumple, por lo que la solución es correcta.
+<br><br>
+A veces, las variables aparecen en ambos lados, como en <strong>9x - 2 = 5x + 10</strong>. El primer paso es agrupar todos los términos con 'x' en un lado y las constantes en el otro. Podemos restar 5x de ambos lados para obtener 4x - 2 = 10. Luego, sumamos 2 a ambos lados para obtener 4x = 12. Finalmente, dividimos por 4 para encontrar x = 3. Las ecuaciones lineales son la herramienta más básica para modelar problemas del mundo real, desde calcular tasas de interés hasta predecir trayectorias, lo que las convierte en una piedra angular de las matemáticas aplicadas.
+`,
+        formulas: `
+Ecuación Lineal: Una ecuación de la forma ax + b = c.
+Objetivo: Aislar la variable (x).
+Regla de Oro: Lo que haces a un lado, lo haces al otro.
+Operaciones Inversas:
+  Suma <--> Resta
+  Multiplicación <--> División
+Pasos para Resolver:
+1. Simplificar ambos lados (distribuir, combinar términos semejantes).
+2. Mover todos los términos con la variable a un lado.
+3. Mover todas las constantes al otro lado.
+4. Despejar la variable dividiendo por su coeficiente.
+5. Verificar la solución.
+`,
+        quiz: [
+            { q: "Resuelve: x + 10 = 25", a: ["x = 35", "x = 2.5", "x = 15", "x = -15"], correct: 2 },
+            { q: "Resuelve: 3a = 21", a: ["a = 7", "a = 18", "a = 24", "a = 63"], correct: 0 },
+            { q: "Resuelve: 5y - 4 = 16", a: ["y = 2.4", "y = 4", "y = 20", "y = 5"], correct: 1 }, // 5y = 20 -> y = 4
+            { q: "Resuelve: z / 2 = 8", a: ["z = 4", "z = 10", "z = 16", "z = 6"], correct: 2 },
+            { q: "Resuelve: 7p - 3 = 4p + 9", a: ["p = 2", "p = 3", "p = 4", "p = 12"], correct: 2 }, // 3p = 12 -> p = 4
+            { q: "Para resolver 2(x+5)=14, un buen primer paso es:", a: ["Sumar 5", "Restar 2", "Dividir por 2", "Sumar 14"], correct: 2 },
+            { q: "La solución de -x = -8 es:", a: ["x = -8", "x = 1/8", "x = 8", "x = 0"], correct: 2 },
+            { q: "Encuentra b en: (b/3) + 1 = 5", a: ["b = 12", "b = 18", "b = 4", "b = 2"], correct: 0 }, // b/3 = 4 -> b = 12
+            { q: "Una ecuación lineal tiene una variable con exponente máximo de:", a: ["0", "1", "2", "Depende"], correct: 1 },
+            { q: "Resuelve: 2x + 1 = 2x - 1", a: ["x = 0", "x = 1", "Infinitas soluciones", "Sin solución"], correct: 3 },
+        ],
+        game: {
+            title: "Balanza Algebraica",
+            instruction: "Aparece una ecuación en la balanza. Arrastra el valor correcto de 'x' a la caja para equilibrarla. ¡Resuelve 3 ecuaciones!",
+            type: "balancing",
+        }
+    },
+    // ... Más capítulos se agregarían aquí ...
+];
+
+// --- El resto del código JS (navegación, motor de juego, etc.) es estructuralmente idéntico al de la app de aritmética,
+// pero adaptado con los datos de `chaptersData` de álgebra. Se incluye completo a continuación.
+
+function initializeGameState() {
+    gameState.chapters = chaptersData.map((_, index) => ({
+        unlocked: index === 0,
+        quizPassed: false,
+        gamePassed: false,
+    }));
+}
+
+const screens = {
+    nameScreen: document.getElementById('name-screen'),
+    chapterScreen: document.getElementById('chapter-screen'),
+    quizScreen: document.getElementById('quiz-screen'),
+    gameScreen: document.getElementById('game-screen'),
+    congratsScreen: document.getElementById('congrats-screen'),
+    certificateScreen: document.getElementById('certificate-screen'),
+    finalCertificateScreen: document.getElementById('final-certificate-screen'),
+    messageModal: document.getElementById('message-modal'),
+};
+
+function showScreen(screenName) {
+    Object.values(screens).forEach(screen => screen.classList.remove('active'));
+    if (screens[screenName]) {
+        screens[screenName].classList.add('active');
+    }
+}
+
+function showMessage(text, onOk) {
+    document.getElementById('message-text').textContent = text;
+    const okButton = document.getElementById('message-ok-button');
+    const newOkButton = okButton.cloneNode(true);
+    okButton.parentNode.replaceChild(newOkButton, okButton);
+    newOkButton.addEventListener('click', () => {
+        showScreen('none');
+        if (onOk) onOk();
+    }, { once: true });
+    showScreen('messageModal');
+}
+
+let audioCtx;
+function playTriumphSound() {
+    if (!audioCtx) {
+        try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        } catch (e) {
+            console.error("Web Audio API is not supported in this browser");
+            return;
+        }
+    }
+    const oscillator = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    gainNode.gain.setValueAtTime(0.2, now);
+    oscillator.type = 'sawtooth';
+    oscillator.frequency.setValueAtTime(261.63, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.3, now + 0.1);
+    oscillator.frequency.setValueAtTime(329.63, now + 0.2);
+    oscillator.frequency.setValueAtTime(392.00, now + 0.4);
+    oscillator.frequency.setValueAtTime(523.25, now + 0.6);
+    gainNode.gain.exponentialRampToValueAtTime(0.5, now + 0.7);
+    oscillator.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 3);
+}
+
+function loadChapter(chapterIndex) {
+    if (chapterIndex >= chaptersData.length) {
+        showScreen('finalCertificateScreen');
+        return;
+    }
+    const chapter = chaptersData[chapterIndex];
+    const chapterState = gameState.chapters[chapterIndex];
+    if (!chapterState.unlocked) {
+        showMessage("Misión bloqueada. Completa la misión anterior primero.");
+        return;
+    }
+    gameState.currentChapter = chapterIndex;
+    document.getElementById('chapter-title').textContent = chapter.title;
+    document.getElementById('chapter-theory').innerHTML = chapter.theory;
+    document.getElementById('chapter-formulas').textContent = chapter.formulas;
+    showScreen('chapterScreen');
+}
+
+function startQuiz() {
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    const quizContent = document.getElementById('quiz-content');
+    document.getElementById('quiz-title').textContent = `Prueba: ${chapter.title}`;
+    quizContent.innerHTML = '';
+    chapter.quiz.forEach((q, index) => {
+        const questionDiv = document.createElement('div');
+        questionDiv.className = 'mb-6';
+        const questionP = document.createElement('p');
+        questionP.className = 'mb-2 text-lg';
+        questionP.textContent = `${index + 1}. ${q.q}`;
+        questionDiv.appendChild(questionP);
+        const optionsDiv = document.createElement('div');
+        q.a.forEach((answer, ansIndex) => {
+            const label = document.createElement('label');
+            label.className = 'block p-2 my-1 border-2 border-transparent hover:border-green-400 cursor-pointer';
+            const input = document.createElement('input');
+            input.type = 'radio';
+            input.name = `question-${index}`;
+            input.value = ansIndex;
+            input.className = 'mr-4';
+            label.appendChild(input);
+            label.appendChild(document.createTextNode(answer));
+            optionsDiv.appendChild(label);
+        });
+        questionDiv.appendChild(optionsDiv);
+        quizContent.appendChild(questionDiv);
+    });
+    showScreen('quizScreen');
+}
+
+function submitQuiz() {
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    let score = 0;
+    chapter.quiz.forEach((q, index) => {
+        const selected = document.querySelector(`input[name="question-${index}"]:checked`);
+        if (selected && parseInt(selected.value) === q.correct) {
+            score++;
+        }
+    });
+    if (score >= 8) {
+        gameState.chapters[chapterIndex].quizPassed = true;
+        showCongratsScreen();
+    } else {
+        showMessage(`Puntuación: ${score}/10. Se requiere 8 para pasar. Repasa la teoría y vuelve a intentarlo.`, () => {
+            loadChapter(chapterIndex);
+        });
+    }
+}
+
+function showCongratsScreen() {
+    playTriumphSound();
+    showScreen('congratsScreen');
+    const continueButton = document.getElementById('continue-button');
+    const newContinueButton = continueButton.cloneNode(true);
+    continueButton.parentNode.replaceChild(newContinueButton, continueButton);
+    newContinueButton.addEventListener('click', startGame, { once: true });
+}
+
+function generateCertificate(isFinal = false) {
+    const doc = new jsPDF();
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    const userName = gameState.userName;
+    const today = new Date().toLocaleDateString('es-ES');
+    doc.rect(5, 5, doc.internal.pageSize.width - 10, doc.internal.pageSize.height - 10, 'S');
+    doc.setFontSize(30);
+    doc.setFont('helvetica', 'bold');
+    doc.text("Certificado de Maestría Algebraica", 105, 40, null, null, 'center');
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'normal');
+    doc.text("Otorgado a:", 105, 70, null, null, 'center');
+    doc.setFontSize(26);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(146, 86, 217);
+    doc.text(userName, 105, 90, null, null, 'center');
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'normal');
+    if (isFinal) {
+        doc.text("Por la exitosa conquista de la", 105, 120, null, null, 'center');
+        doc.setFontSize(22);
+        doc.setFont('helvetica', 'bold');
+        doc.text("Aventura Algebraica", 105, 135, null, null, 'center');
+    } else {
+        doc.text("Por el dominio absoluto del", 105, 120, null, null, 'center');
+        doc.setFontSize(22);
+        doc.setFont('helvetica', 'bold');
+        doc.text(chapter.title, 105, 135, null, null, 'center');
+    }
+    doc.setFontSize(14);
+    doc.setFont('helvetica', 'italic');
+    doc.text(`Fecha de finalización: ${today}`, 105, 160, null, null, 'center');
+    doc.text("Archimago de las Variables", 60, 220, null, null, 'center');
+    doc.line(20, 210, 100, 210);
+    doc.save(`${isFinal ? 'Certificado_Algebra_Final' : 'Certificado_Algebra_' + (chapterIndex + 1)}_${userName}.pdf`);
+}
+
+// =================================================================================
+// MOTOR DEL JUEGO
+// =================================================================================
+let gameInterval, gameTimerInterval;
+let gameCanvas, ctx;
+let gameActive = false;
+let gameScore = 0;
+let gameTime = 30;
+let gameObjects = [];
+let gameConfig = {};
+let currentEventListeners = [];
+
+function resizeCanvas() {
+    if (!gameCanvas) return;
+    gameCanvas.width = gameCanvas.clientWidth;
+    gameCanvas.height = gameCanvas.clientHeight;
+    if (gameActive) renderGame();
+}
+
+function getEventCoordinates(event) {
+    const rect = gameCanvas.getBoundingClientRect();
+    let x, y;
+    if (event.touches && event.touches.length > 0) {
+        x = event.touches[0].clientX - rect.left;
+        y = event.touches[0].clientY - rect.top;
+    } else {
+        x = event.clientX - rect.left;
+        y = event.clientY - rect.top;
+    }
+    return { x, y };
+}
+
+function cleanupEventListeners() {
+    currentEventListeners.forEach(({ event, handler }) => {
+        window.removeEventListener(event, handler); // Remove from window if global
+        gameCanvas.removeEventListener(event, handler);
+    });
+    currentEventListeners = [];
+}
+
+function startGame() {
+    const chapterIndex = gameState.currentChapter;
+    const chapter = chaptersData[chapterIndex];
+    gameConfig = chapter.game;
+    gameCanvas = document.getElementById('game-canvas');
+    ctx = gameCanvas.getContext('2d');
+    document.getElementById('game-title').textContent = gameConfig.title;
+    document.getElementById('game-instruction').textContent = gameConfig.instruction;
+    resetGameState();
+    setupGameType();
+    showScreen('gameScreen');
+    setTimeout(() => {
+        resizeCanvas();
+        gameActive = true;
+        gameInterval = setInterval(gameLoop, 1000 / 60);
+        gameTimerInterval = setInterval(updateTimer, 1000);
+    }, 100);
+}
+
+function resetGameState() {
+    gameScore = 0;
+    gameTime = 30;
+    gameObjects = [];
+    document.getElementById('game-score').textContent = gameScore;
+    document.getElementById('game-timer').textContent = gameTime;
+    if (gameInterval) clearInterval(gameInterval);
+    if (gameTimerInterval) clearInterval(gameTimerInterval);
+    cleanupEventListeners();
+}
+
+function gameLoop() {
+    if (!gameActive) return;
+    updateGame();
+    renderGame();
+}
+
+function updateTimer() {
+    if (!gameActive) return;
+    gameTime--;
+    document.getElementById('game-timer').textContent = gameTime;
+    if (gameTime <= 0) endGame(false);
+}
+
+function updateGame() {
+    if (!gameCanvas || !ctx) return;
+    switch (gameConfig.type) {
+        case 'collecting': updateCollecting(); break;
+        case 'balancing': break;
+    }
+}
+
+function renderGame() {
+    if (!gameCanvas || !ctx) return;
+    ctx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+    switch (gameConfig.type) {
+        case 'collecting': renderCollecting(); break;
+        case 'balancing': renderBalancing(); break;
+    }
+}
+
+function endGame(isWin) {
+    gameActive = false;
+    clearInterval(gameInterval);
+    clearInterval(gameTimerInterval);
+    cleanupEventListeners();
+    if (isWin) {
+        const chapterIndex = gameState.currentChapter;
+        gameState.chapters[chapterIndex].gamePassed = true;
+        if (chapterIndex + 1 < gameState.chapters.length) {
+            gameState.chapters[chapterIndex + 1].unlocked = true;
+        }
+        showScreen('certificateScreen');
+    } else {
+        showMessage("Tiempo agotado. La simulación ha fallado. Debes reiniciar la misión.", () => {
+            loadChapter(gameState.currentChapter);
+        });
+    }
+}
+
+function setupGameType() {
+    const addGameListener = (event, handler) => {
+        gameCanvas.addEventListener(event, handler);
+        currentEventListeners.push({ event, handler });
+    };
+    const addWindowListener = (event, handler) => {
+        window.addEventListener(event, handler);
+        currentEventListeners.push({ event, handler });
+    };
+
+    const addUniversalListener = (handler) => {
+        const universalHandler = (e) => { e.preventDefault(); handler(e); };
+        addGameListener('click', universalHandler);
+        addGameListener('touchstart', universalHandler);
+    };
+
+    switch (gameConfig.type) {
+        case 'collecting':
+            setupCollectingPlayer();
+            setInterval(generateCollectible, 1500);
+            addWindowListener('keydown', handleCollectingKeyDown);
+            const moveHandler = (e) => { e.preventDefault(); handleCollectingTouch(e); };
+            addGameListener('touchmove', moveHandler);
+            addGameListener('mousemove', moveHandler);
+            break;
+        case 'balancing':
+            setupBalancing();
+            const down = (e) => { e.preventDefault(); handleBalancingMouseDown(e); };
+            const move = (e) => { e.preventDefault(); handleBalancingMouseMove(e); };
+            const up = (e) => { e.preventDefault(); handleBalancingMouseUp(e); };
+            addGameListener('mousedown', down);
+            addGameListener('mousemove', move);
+            addGameListener('mouseup', up);
+            addGameListener('touchstart', down);
+            addGameListener('touchmove', move);
+            addGameListener('touchend', up);
+            break;
+    }
+}
+
+// --- Lógica Específica por Tipo de Juego ---
+
+// 1. Collecting (Capítulo 1)
+let player, targetTerm;
+function setupCollectingPlayer() {
+    player = {
+        x: gameCanvas.width / 2 - 25,
+        y: gameCanvas.height - 60,
+        width: gameCanvas.width / 15,
+        height: gameCanvas.width / 15,
+        speed: 15
+    };
+    generateCollectingTarget();
+}
+function generateCollectingTarget() {
+    const vars = ['a', 'b', 'x²', 'y³', 'ab', 'p²q'];
+    const baseVar = vars[Math.floor(Math.random() * vars.length)];
+    const coeff = Math.floor(Math.random() * 5) + 1;
+    targetTerm = { base: baseVar, text: `Recolecta términos semejantes a: ${coeff}${baseVar}` };
+    document.getElementById('game-instruction').textContent = targetTerm.text; // Actualizar instrucción
+}
+function generateCollectible() {
+    if (!gameActive) return;
+    const isCorrect = Math.random() > 0.4;
+    let term;
+    if (isCorrect) {
+        const coeff = (Math.floor(Math.random() * 10) - 5) || 1;
+        term = `${coeff}${targetTerm.base}`;
+    } else {
+        const wrongVars = ['c', 'd²', 'z', 'xy', 'a³', 'pq²'].filter(v => v !== targetTerm.base);
+        const wrongVar = wrongVars[Math.floor(Math.random() * wrongVars.length)];
+        const coeff = (Math.floor(Math.random() * 10) - 5) || 1;
+        term = `${coeff}${wrongVar}`;
+    }
+    const size = gameCanvas.width / 18;
+    gameObjects.push({
+        text: term,
+        x: Math.random() * (gameCanvas.width - size),
+        y: -size,
+        width: size * (term.length / 2.5),
+        height: size,
+        speed: Math.random() * 1 + 1,
+        isCorrect: isCorrect
+    });
+}
+function updateCollecting() {
+    gameObjects.forEach((obj, index) => {
+        obj.y += obj.speed;
+        if (player.x < obj.x + obj.width && player.x + player.width > obj.x && player.y < obj.y + obj.height && player.y + player.height > obj.y) {
+            if (obj.isCorrect) gameScore += 10;
+            else gameScore -= 5;
+            document.getElementById('game-score').textContent = gameScore;
+            gameObjects.splice(index, 1);
+            if (gameScore >= 100) endGame(true);
+        }
+        if (obj.y > gameCanvas.height) gameObjects.splice(index, 1);
+    });
+}
+function renderCollecting() {
+    ctx.fillStyle = '#9256d9';
+    ctx.fillRect(player.x, player.y, player.width, player.height);
+    gameObjects.forEach(obj => {
+        ctx.fillStyle = obj.isCorrect ? '#39ff14' : '#ff4d4d';
+        ctx.fillRect(obj.x, obj.y, obj.width, obj.height);
+        ctx.fillStyle = '#000';
+        ctx.font = `${obj.height * 0.6}px "Press Start 2P"`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(obj.text, obj.x + obj.width / 2, obj.y + obj.height / 2);
+    });
+}
+function handleCollectingKeyDown(event) {
+    if (!gameActive) return;
+    if (event.key === 'ArrowLeft') player.x -= player.speed;
+    else if (event.key === 'ArrowRight') player.x += player.speed;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > gameCanvas.width) player.x = gameCanvas.width - player.width;
+}
+function handleCollectingTouch(event) {
+    if (!gameActive || !player) return;
+    const { x } = getEventCoordinates(event);
+    player.x = x - player.width / 2;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.width > gameCanvas.width) player.x = gameCanvas.width - player.width;
+}
+
+// 2. Balancing (Capítulo 2)
+let balanceEquation, balanceBoxes, draggableNumbers, draggedNumber;
+function setupBalancing() {
+    const a = Math.floor(Math.random() * 4) + 2;
+    const x = Math.floor(Math.random() * 8) + 2;
+    const b = Math.floor(Math.random() * 10) + 1;
+    const c = a * x + b;
+    balanceEquation = { text: `${a}x + ${b} = ${c}`, solution: x };
+    balanceBoxes = [{ x: 0, y: 0, width: 0, height: 0, value: null, label: 'x' }];
+    draggableNumbers = [];
+    const options = [x, x - 1, x + 1, x + 2, x-2].filter((v, i, a) => a.indexOf(v) === i && v > 0);
+    options.sort(() => Math.random() - 0.5);
+    options.forEach((val, i) => {
+        draggableNumbers.push({ value: val, x: 0, y: 0, startX: 0, startY: 0, radius: 0, isDragging: false });
+    });
+    draggedNumber = null;
+}
+function renderBalancing() {
+    const w = gameCanvas.width;
+    const h = gameCanvas.height;
+    ctx.fillStyle = '#8B4513';
+    ctx.fillRect(w * 0.2, h * 0.8, w * 0.6, h * 0.05);
+    ctx.fillRect(w * 0.475, h * 0.6, w * 0.05, h * 0.2);
+    ctx.fillRect(w * 0.1, h * 0.58, w * 0.8, h * 0.02);
+    ctx.fillStyle = '#39ff14';
+    ctx.font = `${w / 20}px "Press Start 2P"`;
+    ctx.textAlign = 'center';
+    ctx.fillText(balanceEquation.text, w / 2, h * 0.2);
+    const box = balanceBoxes[0];
+    box.width = w / 6; box.height = h / 8;
+    box.x = w / 2 - box.width / 2; box.y = h * 0.85;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(box.x, box.y, box.width, box.height);
+    ctx.fillStyle = '#fff';
+    ctx.font = `${w / 30}px "Press Start 2P"`;
+    ctx.fillText(box.label, box.x + box.width / 2, box.y - 15);
+    if (box.value !== null) ctx.fillText(box.value, box.x + box.width / 2, box.y + box.height / 2);
+    draggableNumbers.forEach((num, i) => {
+        num.radius = w / 20;
+        if (!num.isDragging) {
+            num.x = (w / (draggableNumbers.length + 1)) * (i + 1);
+            num.y = h * 0.4;
+            num.startX = num.x; num.startY = num.y;
+        }
+        ctx.beginPath();
+        ctx.arc(num.x, num.y, num.radius, 0, Math.PI * 2);
+        ctx.fillStyle = num.isDragging ? 'green' : '#9256d9';
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.font = `${num.radius * 0.8}px "Press Start 2P"`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(num.value, num.x, num.y);
+    });
+}
+function handleBalancingMouseDown(event) {
+    if (!gameActive) return;
+    const { x, y } = getEventCoordinates(event);
+    draggableNumbers.forEach(num => {
+        const distance = Math.sqrt((x - num.x) ** 2 + (y - num.y) ** 2);
+        if (distance < num.radius) {
+            draggedNumber = num;
+            num.isDragging = true;
+        }
+    });
+}
+function handleBalancingMouseMove(event) {
+    if (!draggedNumber) return;
+    const { x, y } = getEventCoordinates(event);
+    draggedNumber.x = x;
+    draggedNumber.y = y;
+}
+function handleBalancingMouseUp(event) {
+    if (!draggedNumber) return;
+    const box = balanceBoxes[0];
+    if (draggedNumber.x > box.x && draggedNumber.x < box.x + box.width && draggedNumber.y > box.y && draggedNumber.y < box.y + box.height) {
+        box.value = draggedNumber.value;
+        checkBalanceSolution();
+        draggableNumbers = draggableNumbers.filter(n => n !== draggedNumber);
+    } else {
+        draggedNumber.x = draggedNumber.startX;
+        draggedNumber.y = draggedNumber.startY;
+    }
+    draggedNumber.isDragging = false;
+    draggedNumber = null;
+}
+function checkBalanceSolution() {
+    if (balanceBoxes[0].value === balanceEquation.solution) {
+        gameScore++;
+        document.getElementById('game-score').textContent = gameScore;
+        if (gameScore >= 3) endGame(true);
+        else setupBalancing();
+    } else {
+        gameTime -= 10;
+        document.getElementById('game-timer').textContent = gameTime;
+        setupBalancing();
+    }
+}
+
+
+// =================================================================================
+// INICIALIZACIÓN
+// =================================================================================
+window.onload = () => {
+    initializeGameState();
+    document.getElementById('start-button').addEventListener('click', () => {
+        const nameInput = document.getElementById('name-input');
+        if (nameInput.value.trim() === '') {
+            showMessage("Se requiere un alias para la misión.");
+        } else {
+            gameState.userName = nameInput.value.trim();
+            loadChapter(0);
+        }
+    });
+    document.getElementById('start-quiz-button').addEventListener('click', startQuiz);
+    document.getElementById('submit-quiz-button').addEventListener('click', submitQuiz);
+    document.getElementById('download-cert-button').addEventListener('click', () => generateCertificate(false));
+    document.getElementById('next-chapter-button').addEventListener('click', () => loadChapter(gameState.currentChapter + 1));
+    document.getElementById('download-final-cert-button').addEventListener('click', () => generateCertificate(true));
+    window.addEventListener('resize', resizeCanvas, false);
+};
+
+</script>
+</body>
+</html>
+
